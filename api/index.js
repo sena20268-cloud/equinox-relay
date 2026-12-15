@@ -12,22 +12,34 @@ module.exports = async (req, res) => {
   };
 
   try {
+    const fullUrl = req.url || '';
+    const [pathname, rawQuery = ''] = fullUrl.split('?');
+    const subPath = pathname.replace(/^\/api\/?/, '');
+
     if (req.method === 'GET') {
       const q = req.query || {};
-      const rawQuery = (req.url || '').split('?')[1] || '';
       const rawUrl = rawQuery.startsWith('http') ? decodeURIComponent(rawQuery) : null;
 
-      const target =
+      let target =
         q.url ||
         q.target ||
         q.u ||
         q.link ||
+        q.proxy ||
+        q.fetch ||
         rawUrl ||
         (q.endpoint ? `https://indodax.com${q.endpoint.startsWith('/') ? '' : '/'}${q.endpoint}` : null) ||
         (q.path ? `https://indodax.com${q.path.startsWith('/') ? '' : '/'}${q.path}` : null);
 
+      if (!target && subPath && subPath !== 'index.js') {
+        const cleanSub = subPath.startsWith('http')
+          ? decodeURIComponent(subPath)
+          : `https://indodax.com/${subPath.startsWith('api/') ? subPath : 'api/' + subPath}`;
+        target = rawQuery ? `${cleanSub}?${rawQuery}` : cleanSub;
+      }
+
       if (!target) {
-        return res.status(200).json({ status: 'EQUINOX VERCEL AKTIF', region: process.env.VERCEL_REGION || 'unknown' });
+        return res.status(200).json({ status: 'EQUINOX VERCEL AKTIF', region: process.env.VERCEL_REGION || 'sin1' });
       }
 
       const r = await fetch(target, { headers: commonHeaders });
@@ -43,7 +55,10 @@ module.exports = async (req, res) => {
       p = req.body;
     }
 
-    const targetUrl = p.url || p.target || 'https://indodax.com/tapi';
+    const targetUrl = p.url || p.target || (subPath && subPath !== 'index.js' && subPath !== 'tapi'
+      ? `https://indodax.com/${subPath.startsWith('api/') ? subPath : 'api/' + subPath}`
+      : 'https://indodax.com/tapi');
+
     const isPublicGet =
       p.method === 'GET' ||
       (!p.key && !p.sign && !p.body && !targetUrl.includes('/tapi'));
@@ -72,4 +87,3 @@ module.exports = async (req, res) => {
     return res.status(500).json({ success: 0, error: e.message });
   }
 };
-                                        
